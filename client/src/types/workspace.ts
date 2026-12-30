@@ -3,5 +3,4 @@ export type WorkspaceNode = {
     parentId : string | null,
     name: string;
     type: "file" | "folder";
-    children: string;
 }
