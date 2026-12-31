@@ -1,0 +1,80 @@
+import {
+  getSortedChildren,
+  useWorkspaceStore,
+} from "../../store/workspaceStore";
+import type { WorkspaceNode } from "../../types/workspace";
+import { useMemo } from "react";
+
+interface TreeItemProps {
+  node: WorkspaceNode;
+  depth: number;
+  selectedId: string | null;
+  onSelect: (nodeId: string) => void;
+  expandedFolderIds: Set<string>;
+  onToggle: (folderId: string) => void;
+}
+
+function TreeItem({
+  node,
+  depth,
+  selectedId,
+  onSelect,
+  expandedFolderIds,
+  onToggle,
+}: TreeItemProps) {
+  const isExpanded = expandedFolderIds.has(node.id);
+  const nodes = useWorkspaceStore((state) => state.nodes);
+  const activeFileId = useWorkspaceStore((state) => state.activeFileId);
+  const setActiveFile = useWorkspaceStore((state) => state.setActiveFile);
+
+  const children = useMemo(
+    () =>
+      node.type === "folder" && isExpanded
+        ? getSortedChildren(node.id, nodes)
+        : [],
+    [isExpanded, node.id, node.type, nodes],
+  );
+
+  const isActive = node.type === "file" && activeFileId === node.id;
+  const isSelected = selectedId === node.id;
+
+  return (
+    <div className="tree-node">
+      <div
+        onClick={() => {
+          onSelect(node.id);
+          if (node.type === "folder") {
+            onToggle(node.id);
+          } else {
+            setActiveFile(node.id);
+          }
+        }}
+        aria-expanded={node.type === "folder" ? isExpanded : undefined}
+        style={{ paddingLeft: `${16 + depth * 16}px` }}
+        className={`tree-item ${isActive ? "tree-item--active" : "tree-item--inactive"}${isSelected ? " tree-item--selected" : ""}`}
+      >
+        <span className="tree-item__icon" aria-hidden="true">
+          {node.type === "folder" ? (isExpanded ? "📂" : "📁") : "📄"}
+        </span>
+        <span className="tree-item__name">{node.name}</span>
+      </div>
+      {node.type === "folder" && isExpanded && (
+        <div className="tree-children">
+          {children.map((child) => (
+            <TreeItem
+              key={child.id}
+              node={child}
+              depth={depth + 1}
+              selectedId={selectedId}
+              onSelect={onSelect}
+              expandedFolderIds={expandedFolderIds}
+              onToggle={onToggle}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default TreeItem;

@@ -1,6 +1,10 @@
+import Explorer from "./components/explorer/Explorer"
+
 function App() {
   return (
-    <div>App</div>
+    <div>
+      <Explorer></Explorer>
+    </div>
   )
 }
 
