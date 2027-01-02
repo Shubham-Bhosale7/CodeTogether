@@ -41,6 +41,8 @@ function TreeItem({
 
   const isActive = node.type === "file" && activeFileId === node.id;
   const isSelected = selectedId === node.id;
+  const isRenaming =
+    editing.action?.type === "rename" && editing.action.nodeId === node.id;
 
   return (
     <div className="tree-node">
@@ -60,7 +62,19 @@ function TreeItem({
         <span className="tree-item__icon" aria-hidden="true">
           {node.type === "folder" ? (isExpanded ? "📂" : "📁") : "📄"}
         </span>
-        <span className="tree-item__name">{node.name}</span>
+        {isRenaming ? (
+          <InlineNameInput
+            key={`rename-${node.id}`}
+            inline
+            initialValue={node.name}
+            error={editing.error}
+            onConfirm={editing.onConfirm}
+            onCancel={editing.onCancel}
+            onChange={editing.onChange}
+          />
+        ) : (
+          <span className="tree-item__name">{node.name}</span>
+        )}
       </div>
 
       {node.type === "folder" && isExpanded && (
