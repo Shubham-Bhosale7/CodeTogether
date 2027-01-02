@@ -1,9 +1,11 @@
+import { useMemo } from "react";
 import {
   getSortedChildren,
   useWorkspaceStore,
 } from "../../store/workspaceStore";
 import type { WorkspaceNode } from "../../types/workspace";
-import { useMemo } from "react";
+import InlineNameInput from "./InlineNameInput";
+import type { EditingProps } from "./editTypes";
 
 interface TreeItemProps {
   node: WorkspaceNode;
@@ -12,6 +14,7 @@ interface TreeItemProps {
   onSelect: (nodeId: string) => void;
   expandedFolderIds: Set<string>;
   onToggle: (folderId: string) => void;
+  editing: EditingProps;
 }
 
 function TreeItem({
@@ -21,6 +24,7 @@ function TreeItem({
   onSelect,
   expandedFolderIds,
   onToggle,
+  editing,
 }: TreeItemProps) {
   const isExpanded = expandedFolderIds.has(node.id);
   const nodes = useWorkspaceStore((state) => state.nodes);
@@ -58,8 +62,21 @@ function TreeItem({
         </span>
         <span className="tree-item__name">{node.name}</span>
       </div>
+
       {node.type === "folder" && isExpanded && (
         <div className="tree-children">
+          {editing.action?.type === "create" &&
+            editing.action.parentId === node.id && (
+              <InlineNameInput
+                key={`create-${editing.action.nodeType}`}
+                depth={depth + 1}
+                initialValue=""
+                error={editing.error}
+                onConfirm={editing.onConfirm}
+                onCancel={editing.onCancel}
+                onChange={editing.onChange}
+              />
+            )}
           {children.map((child) => (
             <TreeItem
               key={child.id}
@@ -69,6 +86,7 @@ function TreeItem({
               onSelect={onSelect}
               expandedFolderIds={expandedFolderIds}
               onToggle={onToggle}
+              editing={editing}
             />
           ))}
         </div>
