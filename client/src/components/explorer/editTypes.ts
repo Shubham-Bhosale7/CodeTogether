@@ -11,11 +11,15 @@ export type RenameAction = {
 
 export type EditAction = CreateAction | RenameAction | null;
 
+// Why an edit was cancelled. Only "escape" returns focus to the explorer,
+// so clicking elsewhere never steals focus.
+export type CancelReason = "escape" | "blur";
+
 // Everything a TreeItem needs to show the input, bundled in one object.
 export interface EditingProps {
   action: EditAction;
   error: string | null;
   onConfirm: (text: string) => boolean;
-  onCancel: () => void;
+  onCancel: (reason: CancelReason) => void;
   onChange: () => void;
 }

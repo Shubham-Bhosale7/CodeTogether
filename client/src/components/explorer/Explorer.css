@@ -12,6 +12,11 @@
   font-size: 13px;
 }
 
+.explorer:focus-visible {
+  outline: 1px solid #3794ff;
+  outline-offset: -1px;
+}
+
 .explorer__header {
   display: flex;
   align-items: center;
@@ -119,6 +124,13 @@
   padding: 3px 10px; /* left padding is set inline from the depth */
 }
 
+/* Rename: the input sits inside a tree row instead of having its own row */
+.inline-input--inline {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+}
+
 .inline-input__field {
   box-sizing: border-box;
   width: 100%;
@@ -129,6 +141,7 @@
   background-color: #1e2021;
   color: #ffffff;
   font: inherit;
+  user-select: text; /* .tree-item disables selection, so turn it back on here */
 }
 
 .inline-input__error {

@@ -1,16 +1,19 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { KeyboardEvent } from "react";
 import {
   getSortedChildren,
   useWorkspaceStore,
 } from "../../store/workspaceStore";
 import TreeItem from "./TreeItem";
 import InlineNameInput from "./InlineNameInput";
-import type { EditAction, EditingProps } from "./editTypes";
+import type { CancelReason, EditAction, EditingProps } from "./editTypes";
 import "./Explorer.css";
 
 function Explorer() {
   const nodes = useWorkspaceStore((state) => state.nodes);
   const createNode = useWorkspaceStore((state) => state.createNode);
+  const renameNode = useWorkspaceStore((state) => state.renameNode);
+  const deleteNode = useWorkspaceStore((state) => state.deleteNode);
   const setActiveFile = useWorkspaceStore((state) => state.setActiveFile);
 
   const [expandedFolderIds, setExpandedFolderIds] = useState<Set<string>>(
@@ -22,6 +25,18 @@ function Explorer() {
 
   const [editAction, setEditAction] = useState<EditAction>(null);
   const [editError, setEditError] = useState<string | null>(null);
+
+  const explorerRef = useRef<HTMLDivElement>(null);
+  const refocusAfterEdit = useRef(false);
+
+  // After an edit ends with Enter or Escape, give focus back to the explorer
+  // so F2 and Delete keep working. This runs after the input has unmounted.
+  useEffect(() => {
+    if (editAction === null && refocusAfterEdit.current) {
+      refocusAfterEdit.current = false;
+      explorerRef.current?.focus();
+    }
+  }, [editAction]);
 
   const toggleFolder = (folderId: string) => {
     setExpandedFolderIds((prev) => {
@@ -44,7 +59,8 @@ function Explorer() {
 
   const rootChildren = useMemo(() => getSortedChildren(null, nodes), [nodes]);
 
-  const closeEdit = () => {
+  const closeEdit = (refocus = false) => {
+    refocusAfterEdit.current = refocus;
     setEditAction(null);
     setEditError(null);
   };
@@ -69,6 +85,12 @@ function Explorer() {
     setEditAction({ type: "create", parentId, nodeType });
   };
 
+  const startRename = (nodeId: string) => {
+    if (!nodes[nodeId]) return;
+    setEditError(null);
+    setEditAction({ type: "rename", nodeId });
+  };
+
   // Returns true when the edit is finished, false when the input must stay open.
   const handleConfirm = (text: string): boolean => {
     if (editAction === null) return false;
@@ -76,7 +98,7 @@ function Explorer() {
     if (editAction.type === "create") {
       // Empty name: cancel quietly, no error.
       if (!text.trim()) {
-        closeEdit();
+        closeEdit(true);
         return true;
       }
 
@@ -95,24 +117,86 @@ function Explorer() {
       if (editAction.nodeType === "file") {
         setActiveFile(result.id);
       }
-      closeEdit();
+      closeEdit(true);
       return true;
     }
 
-    // Rename comes next.
-    return false;
+    // Rename
+    const node = nodes[editAction.nodeId];
+    const newName = text.trim();
+
+    // Node vanished, empty text, or same name: just close quietly.
+    // (A case-only change like app.tsx -> App.tsx is a different string,
+    // so it goes through to the store, which allows it.)
+    if (!node || !newName || newName === node.name) {
+      closeEdit(true);
+      return true;
+    }
+
+    const result = renameNode(node.id, newName);
+
+    if (!result.success) {
+      setEditError(result.message);
+      return false;
+    }
+
+    closeEdit(true);
+    return true;
+  };
+
+  const handleCancel = (reason: CancelReason) => {
+    closeEdit(reason === "escape");
+  };
+
+  const handleDelete = (id: string) => {
+    const node = nodes[id];
+    if (!node) return;
+
+    const hasContents =
+      node.type === "folder" && getSortedChildren(node.id, nodes).length > 0;
+
+    const message = hasContents
+      ? `Delete "${node.name}" and everything inside it?`
+      : `Delete "${node.name}"?`;
+
+    if (!window.confirm(message)) return;
+
+    const result = deleteNode(id);
+    if (!result.success) {
+      window.alert(result.message);
+    }
+  };
+
+  const handleKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    // Ignore keys while an input is open or when typing in any input.
+    if (editAction !== null) return;
+    if (e.target instanceof HTMLInputElement) return;
+    if (selectedId === null) return;
+
+    if (e.key === "F2") {
+      e.preventDefault();
+      startRename(selectedId);
+    } else if (e.key === "Delete") {
+      e.preventDefault();
+      handleDelete(selectedId);
+    }
   };
 
   const editing: EditingProps = {
     action: editAction,
     error: editError,
     onConfirm: handleConfirm,
-    onCancel: closeEdit,
+    onCancel: handleCancel,
     onChange: () => setEditError(null),
   };
 
   return (
-    <div className="explorer">
+    <div
+      className="explorer"
+      ref={explorerRef}
+      tabIndex={0}
+      onKeyDown={handleKeyDown}
+    >
       <div className="explorer__header">
         <h2 className="explorer__title">EXPLORER</h2>
         <div className="explorer__actions">
@@ -144,7 +228,7 @@ function Explorer() {
           initialValue=""
           error={editError}
           onConfirm={handleConfirm}
-          onCancel={closeEdit}
+          onCancel={handleCancel}
           onChange={() => setEditError(null)}
         />
       )}

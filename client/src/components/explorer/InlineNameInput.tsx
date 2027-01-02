@@ -1,17 +1,20 @@
 import { useEffect, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
+import type { CancelReason } from "./editTypes";
 
 interface InlineNameInputProps {
-  depth: number;
+  depth?: number; // indentation for create rows
+  inline?: boolean; // true = sits inside a tree row (rename)
   initialValue: string;
   error: string | null;
   onConfirm: (value: string) => boolean; // true = the edit is finished
-  onCancel: () => void;
+  onCancel: (reason: CancelReason) => void;
   onChange: () => void; // called when the user types
 }
 
 function InlineNameInput({
-  depth,
+  depth = 0,
+  inline = false,
   initialValue,
   error,
   onConfirm,
@@ -47,20 +50,23 @@ function InlineNameInput({
     } else if (e.key === "Escape") {
       e.preventDefault();
       done.current = true;
-      onCancel();
+      onCancel("escape");
     }
   };
 
   const handleBlur = () => {
     if (done.current) return;
     done.current = true;
-    onCancel();
+    onCancel("blur");
   };
 
   return (
     <div
-      className="inline-input"
-      style={{ paddingLeft: `${42 + depth * 16}px` }}
+      className={`inline-input${inline ? " inline-input--inline" : ""}`}
+      style={inline ? undefined : { paddingLeft: `${42 + depth * 16}px` }}
+      // Clicks inside the input must not reach the tree row (which would
+      // select it and toggle the folder).
+      onClick={(e) => e.stopPropagation()}
     >
       <input
         ref={inputRef}
